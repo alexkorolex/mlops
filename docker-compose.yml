@@ -7,9 +7,33 @@ services:
       APP_TOKEN: ${APP_TOKEN:?Set APP_TOKEN in .env}
       MODEL_NAME: ${MODEL_NAME:-baseline_const}
       ORIGIN: ${ORIGIN:-http://localhost:5001}
+      OLLAMA_BASE_URL: http://ollama:11434
     ports:
     - 127.0.0.1:${APP_PORT:-5001}:5000
     volumes:
     - ./models:/app/models:ro
+    depends_on:
+      ollama:
+        condition: service_healthy
     init: true
     restart: unless-stopped
+  ollama:
+    image: ollama/ollama:${OLLAMA_VERSION:-0.40.22}
+    environment:
+      OLLAMA_HOST: 0.0.0.0:11434
+    ports:
+    - 127.0.0.1:${OLLAMA_PORT:-11434}:11434
+    volumes:
+    - ollama_data:/root/.ollama
+    healthcheck:
+      test:
+      - CMD
+      - ollama
+      - list
+      interval: 10s
+      timeout: 5s
+      start_period: 15s
+      retries: 5
+    restart: unless-stopped
+volumes:
+  ollama_data: null

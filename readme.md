@@ -46,17 +46,48 @@ API endpoint доступен  по ссылке `http://127.0.0.1:5001/api/numb
 Чтобы добавить новую модель, объявите функцию `def my_model(X): ...` в `service/predict.py`
 и зарегистрируйте её в словаре `MODELS` — после этого её можно выбрать через `-m` / `MODEL_NAME`.
 
-### Запуск в Docker
+### Запуск в Docker: app и Ollama
 
-Задайте `APP_TOKEN` в `.env` и запустите приложение:
+Если `.env` ещё нет, скопируйте `.env.example` в `.env` и задайте `APP_TOKEN`.
+Переменные окружения имеют приоритет над значениями из `.env` и `.env.example`.
 
 ```sh
 docker compose up --build -d --wait
+docker compose ps
 ```
 
-Gunicorn слушает порт 5000 в контейнере; приложение доступно на `http://localhost:5001`.
-Версии библиотек берутся из `uv.lock`, каталог `models` подключён только для чтения.
-Для обученной модели задайте `MODEL_NAME=models/model.pkl` в `.env`.
+Приложение доступно на `http://localhost:5001`, Ollama API — на
+`http://localhost:11434`. Порты меняются через `APP_PORT` и `OLLAMA_PORT` в `.env`;
+для другого адреса фронтенда также настройте `ORIGIN`.
+Внутри сети Compose адрес Ollama — `http://ollama:11434`, он передаётся
+в контейнер `app` через `OLLAMA_BASE_URL` для подключения LLM-клиента.
+
+Dockerfile запускает приложение через Gunicorn от непривилегированного пользователя
+и устанавливает зависимости из `uv.lock`. Каталог `models` подключён только
+для чтения. Чтобы использовать обученную через DVC модель, получите её через
+`uv run dvc pull` или обучите через `uv run dvc repro`, задайте
+`MODEL_NAME=models/model.pkl` в `.env` и пересоздайте `app`:
+
+```sh
+docker compose up -d --force-recreate app
+```
+
+При `MODEL_NAME=baseline_const` обученный файл не требуется. Исходные данные,
+кэш DVC, локальные виртуальные окружения и `.env` исключены из контекста сборки.
+
+Ollama запускается с CPU и хранит скачанные модели в постоянном томе
+`ollama_data`. Модель загружается отдельно командой
+`docker compose exec ollama ollama pull <имя_модели>`.
+
+```sh
+docker compose exec ollama ollama list
+docker compose logs -f app ollama
+docker compose down
+```
+
+`docker compose down` сохраняет том с моделями. Версия образа Ollama закреплена
+в `docker-compose.yml`; её можно переопределить через `OLLAMA_VERSION`.
+Описание запуска Ollama: [официальная документация](https://docs.ollama.com/docker).
 
 ### CI/CD
 
