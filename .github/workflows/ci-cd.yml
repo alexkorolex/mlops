@@ -1,0 +1,103 @@
+name: CI and model delivery
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build_app:
+    name: CI — build app
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate Compose configuration
+        env:
+          APP_TOKEN: ci-configuration-only
+          POSTGRES_PASSWORD: ci-configuration-only
+        run: docker compose config --quiet
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4.4.1
+
+      - name: Build application image
+        uses: docker/build-push-action@v7.4.0
+        with:
+          context: .
+          push: false
+          tags: mlops-app:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  prepare_model:
+    name: CD — prepare model
+    needs: build_app
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      DVC_NO_ANALYTICS: "1"
+      OMP_NUM_THREADS: "1"
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python and uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.11.28"
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Install locked dependencies
+        run: uv sync --locked --no-dev
+
+      - name: Restore versioned source dataset
+        uses: actions/cache@v6.1.0
+        with:
+          path: data/external/russia_real_estate_2018_2021.csv
+          key: source-data-v1-${{ hashFiles('data/external/*.dvc') }}
+
+      - name: Download source dataset
+        run: uv run python -m src.prepare_data --download-only
+
+      - name: Cache the recorded dataset version
+        run: uv run dvc commit --no-relink data/external/russia_real_estate_2018_2021.csv.dvc < /dev/null
+
+      - name: Prepare data and train model
+        run: uv run dvc repro
+
+      - name: Record source commit
+        run: git rev-parse HEAD > models/source-commit.txt
+
+      - name: Save prepared model and provenance
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: trained-model-${{ github.sha }}
+          if-no-files-found: error
+          retention-days: 30
+          path: |
+            models/model.pkl
+            models/metrics.json
+            models/source-commit.txt
+            params.yaml
+            dvc.yaml
+            dvc.lock
+            data/external/russia_real_estate_2018_2021.csv.dvc
+            pyproject.toml
+            uv.lock

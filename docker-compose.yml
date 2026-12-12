@@ -1,0 +1,15 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      APP_TOKEN: ${APP_TOKEN:?Set APP_TOKEN in .env}
+      MODEL_NAME: ${MODEL_NAME:-baseline_const}
+      ORIGIN: ${ORIGIN:-http://localhost:5001}
+    ports:
+    - 127.0.0.1:${APP_PORT:-5001}:5000
+    volumes:
+    - ./models:/app/models:ro
+    init: true
+    restart: unless-stopped

@@ -9,8 +9,8 @@ stages:
       size: 408179741
     - path: pyproject.toml
       hash: md5
-      md5: be6eaf77095137265e4985d18bd40f1c
-      size: 482
+      md5: 12ffd34220ae79b43e5ec22c7ac8c55f
+      size: 506
     - path: src/config.py
       hash: md5
       md5: a0c4bb9f817222cf4d6333b7f4b3da73
@@ -21,8 +21,8 @@ stages:
       size: 5709
     - path: uv.lock
       hash: md5
-      md5: a9e7b67d54885bddae7b364382dc422c
-      size: 971993
+      md5: ad2e239f02ce525b3b7c575deae30a4b
+      size: 972769
     params:
       params.yaml:
         prepare:
@@ -42,8 +42,8 @@ stages:
       size: 11525705
     - path: pyproject.toml
       hash: md5
-      md5: be6eaf77095137265e4985d18bd40f1c
-      size: 482
+      md5: 12ffd34220ae79b43e5ec22c7ac8c55f
+      size: 506
     - path: src/config.py
       hash: md5
       md5: a0c4bb9f817222cf4d6333b7f4b3da73
@@ -54,8 +54,8 @@ stages:
       size: 4645
     - path: uv.lock
       hash: md5
-      md5: a9e7b67d54885bddae7b364382dc422c
-      size: 971993
+      md5: ad2e239f02ce525b3b7c575deae30a4b
+      size: 972769
     params:
       params.yaml:
         preprocess:
@@ -83,8 +83,8 @@ stages:
       size: 11088653
     - path: pyproject.toml
       hash: md5
-      md5: be6eaf77095137265e4985d18bd40f1c
-      size: 482
+      md5: 12ffd34220ae79b43e5ec22c7ac8c55f
+      size: 506
     - path: service/predict.py
       hash: md5
       md5: a7b3f488105883fdd6fcf39788b262fe
@@ -103,8 +103,8 @@ stages:
       size: 8122
     - path: uv.lock
       hash: md5
-      md5: a9e7b67d54885bddae7b364382dc422c
-      size: 971993
+      md5: ad2e239f02ce525b3b7c575deae30a4b
+      size: 972769
     params:
       params.yaml:
         train:

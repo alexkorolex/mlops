@@ -1,3 +1,4 @@
+import os
 from logging.config import dictConfig
 
 import dotenv
@@ -37,6 +38,11 @@ bp = Blueprint("service", __name__, template_folder="templates")
 config = {
     **dotenv.dotenv_values(".env.example"),
     **{k: v for k, v in dotenv.dotenv_values(".env").items() if v is not None},
+    **{
+        key: os.environ[key]
+        for key in ("APP_TOKEN", "MODEL_NAME", "ORIGIN")
+        if key in os.environ
+    },
 }
 
 
