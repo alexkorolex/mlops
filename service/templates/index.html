@@ -76,7 +76,8 @@
 
                 <div class="field-group">
                     <label class="field-label" for="area">Общая площадь</label>
-                    <div class="input-with-unit"><input id="area" name="area" type="number" min="10" max="1000" step="0.1" value="56" required><span>м²</span></div>
+                    <div class="input-with-unit"><input id="area" name="area" type="number" min="10" max="1000" step="0.1" value="56" aria-describedby="area-hint" required><span>м²</span></div>
+                    <p class="field-hint" id="area-hint">Оценка модели доступна для площади от 10 до 300 м².</p>
                 </div>
                 <div class="two-columns field-group">
                     <div><label class="field-label" for="floor">Этаж квартиры</label><input id="floor" name="floor" type="number" min="1" value="7" required></div>
