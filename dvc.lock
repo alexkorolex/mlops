@@ -1,0 +1,125 @@
+schema: '2.0'
+stages:
+  prepare:
+    cmd: python -m src.prepare_data
+    deps:
+    - path: data/external/russia_real_estate_2018_2021.csv
+      hash: md5
+      md5: 00af12733984c983b49f412cef232a9f
+      size: 408179741
+    - path: pyproject.toml
+      hash: md5
+      md5: be6eaf77095137265e4985d18bd40f1c
+      size: 482
+    - path: src/config.py
+      hash: md5
+      md5: a0c4bb9f817222cf4d6333b7f4b3da73
+      size: 3150
+    - path: src/prepare_data.py
+      hash: md5
+      md5: 18047f1d3dcff020b01f771f09a04930
+      size: 5709
+    - path: uv.lock
+      hash: md5
+      md5: a9e7b67d54885bddae7b364382dc422c
+      size: 971993
+    params:
+      params.yaml:
+        prepare:
+          region: 3
+          date_from: '2020-01-01'
+    outs:
+    - path: data/raw/flats.csv
+      hash: md5
+      md5: 12cfb9c3fe19e6868733ea48d9648e70
+      size: 11525705
+  preprocess:
+    cmd: python -m src.preprocess
+    deps:
+    - path: data/raw/flats.csv
+      hash: md5
+      md5: 12cfb9c3fe19e6868733ea48d9648e70
+      size: 11525705
+    - path: pyproject.toml
+      hash: md5
+      md5: be6eaf77095137265e4985d18bd40f1c
+      size: 482
+    - path: src/config.py
+      hash: md5
+      md5: a0c4bb9f817222cf4d6333b7f4b3da73
+      size: 3150
+    - path: src/preprocess.py
+      hash: md5
+      md5: dd31176be2aba57cdd022e2f92e6cb20
+      size: 4645
+    - path: uv.lock
+      hash: md5
+      md5: a9e7b67d54885bddae7b364382dc422c
+      size: 971993
+    params:
+      params.yaml:
+        preprocess:
+          rooms:
+          - 1
+          - 2
+          - 3
+          min_area: 10
+          max_area: 300
+          min_price: 1000000
+          max_price: 300000000
+          price_quantile_low: 0.01
+          price_quantile_high: 0.99
+    outs:
+    - path: data/processed/train.csv
+      hash: md5
+      md5: a01ca0e1e32b13330f1bd51c1a9b09c9
+      size: 11088653
+  train:
+    cmd: python -m src.train --data data/processed/train.csv --prepared
+    deps:
+    - path: data/processed/train.csv
+      hash: md5
+      md5: a01ca0e1e32b13330f1bd51c1a9b09c9
+      size: 11088653
+    - path: pyproject.toml
+      hash: md5
+      md5: be6eaf77095137265e4985d18bd40f1c
+      size: 482
+    - path: service/predict.py
+      hash: md5
+      md5: a7b3f488105883fdd6fcf39788b262fe
+      size: 992
+    - path: src/config.py
+      hash: md5
+      md5: a0c4bb9f817222cf4d6333b7f4b3da73
+      size: 3150
+    - path: src/preprocess.py
+      hash: md5
+      md5: dd31176be2aba57cdd022e2f92e6cb20
+      size: 4645
+    - path: src/train.py
+      hash: md5
+      md5: 10a90426a89d89bc2d760d609bda7d78
+      size: 8122
+    - path: uv.lock
+      hash: md5
+      md5: a9e7b67d54885bddae7b364382dc422c
+      size: 971993
+    params:
+      params.yaml:
+        train:
+          test_size: 0.2
+          random_state: 42
+          cv_folds: 5
+          max_iter: 300
+          learning_rate: 0.05
+          max_leaf_nodes: 31
+    outs:
+    - path: models/metrics.json
+      hash: md5
+      md5: 82c72305fada3ef906c6e9c5d528d311
+      size: 482
+    - path: models/model.pkl
+      hash: md5
+      md5: e9e981c49067a02dbb774bcd58c531b9
+      size: 1090798

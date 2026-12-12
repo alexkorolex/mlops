@@ -1,6 +1,11 @@
-import argparse
-from flask import Flask, render_template, request
 from logging.config import dictConfig
+
+import dotenv
+import joblib
+from flask import Blueprint, current_app, render_template, request
+from flask_httpauth import HTTPTokenAuth
+
+from service import predict as prediction_models
 
 dictConfig(
     {
@@ -26,32 +31,29 @@ dictConfig(
     }
 )
 
-app = Flask(__name__)
+bp = Blueprint("service", __name__, template_folder="templates")
 
-import dotenv
+
 config = {
-    **dotenv.dotenv_values('.env.example'),
-    **{k: v for k, v in dotenv.dotenv_values('.env').items() if v is not None},
+    **dotenv.dotenv_values(".env.example"),
+    **{k: v for k, v in dotenv.dotenv_values(".env").items() if v is not None},
 }
 
-from flask_cors import CORS
-cors = CORS(app, resources={r"/api/*": {"origins": config.get("ORIGIN", "http://localhost:5000")}})
 
-from flask_httpauth import HTTPTokenAuth
-auth = HTTPTokenAuth(scheme='Bearer')
-tokens = { config['APP_TOKEN']: "user1", }
+CORS_ORIGIN = config.get("ORIGIN", "http://localhost:5001")
+
+
+auth = HTTPTokenAuth(scheme="Bearer")
+tokens = {
+    config["APP_TOKEN"]: "user1",
+}
+
 
 @auth.verify_token
 def verify_token(token):
     if token in tokens:
         return tokens[token]
 
-import joblib
-
-try:
-    from . import predict as prediction_models
-except ImportError:
-    import predict as prediction_models
 
 # Модель по умолчанию задаётся в .env
 MODEL_NAME = config.get("MODEL_NAME", "baseline_const")
@@ -64,29 +66,28 @@ def load_predictor(name):
     return joblib.load(name).predict
 
 
-app.config["predict"] = load_predictor(MODEL_NAME)
-
-
 # Маршрут для отображения формы
-@app.route("/")
-def index():
+@bp.route("/")
+def index() -> str:
+    current_app.logger.info("Rendering index.html")
     return render_template("index.html")
 
 
 # Маршрут для обработки данных формы
-@app.route("/api/numbers", methods=["POST"])
+@bp.route("/api/numbers", methods=["POST"])
 @auth.login_required
 def process_numbers():
 
     data = request.get_json()
 
-    app.logger.info(f"Requst data: {data}")
+    current_app.logger.info(f"Requst data: {data}")
     try:
         total_meters = float(data["area"])
         floors_count = int(data["total_floors"])
         rooms_1 = int(data["rooms"]) == 1
         rooms_2 = int(data["rooms"]) == 2
         rooms_3 = int(data["rooms"]) == 3
+        location = data.get("location", "Москва")
         first_floor = int(data["floor"]) == 1
         last_floor = int(data["floor"]) == floors_count
     except ValueError:
@@ -100,28 +101,14 @@ def process_numbers():
         "rooms_3": rooms_3,
         "first_floor": first_floor,
         "last_floor": last_floor,
+        "location": location,
     }
+
     row = [features[name] for name in prediction_models.FEATURES]
     try:
-        price = int(app.config["predict"]([row])[0])
+        price = int(current_app.config["predict"]([row])[0])
     except NotImplementedError as exc:
-        app.logger.error(f"Model error: {exc}")
+        current_app.logger.error(f"Model error: {exc}")
         return {"status": "error", "data": str(exc)}, 501
 
     return {"status": "success", "data": price}
-
-
-if __name__ == "__main__":
-    """Parse arguments and run lifecycle steps"""
-    parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "-m",
-        "--model",
-        help="Имя модели из service/predict.py или путь к сохранённой .pkl модели",
-        default=MODEL_NAME,
-    )
-    args = parser.parse_args()
-
-    app.config["predict"] = load_predictor(args.model)
-    app.logger.info(f"Use model: {args.model}")
-    app.run(debug=True)

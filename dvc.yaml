@@ -1,0 +1,44 @@
+stages:
+  prepare:
+    cmd: python -m src.prepare_data
+    deps:
+      - src/prepare_data.py
+      - src/config.py
+      - data/external/russia_real_estate_2018_2021.csv
+      - pyproject.toml
+      - uv.lock
+    params:
+      - prepare
+    outs:
+      - data/raw/flats.csv
+
+  preprocess:
+    cmd: python -m src.preprocess
+    deps:
+      - src/preprocess.py
+      - src/config.py
+      - data/raw/flats.csv
+      - pyproject.toml
+      - uv.lock
+    params:
+      - preprocess
+    outs:
+      - data/processed/train.csv
+
+  train:
+    cmd: python -m src.train --data data/processed/train.csv --prepared
+    deps:
+      - src/train.py
+      - src/preprocess.py
+      - src/config.py
+      - service/predict.py
+      - data/processed/train.csv
+      - pyproject.toml
+      - uv.lock
+    params:
+      - train
+    outs:
+      - models/model.pkl
+    metrics:
+      - models/metrics.json:
+          cache: false

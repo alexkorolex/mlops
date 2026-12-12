@@ -36,15 +36,127 @@ pip install -r requirements.txt
 
 4. Запустите сервис (модель по умолчанию берётся из `MODEL_NAME` в `.env`)
 ```sh
-python service/app.py
+python main.py
 # или с явным указанием модели из service/predict.py
-python service/app.py -m baseline_const
+python main.py -m baseline_const
 ```
-Веб приложение доступно по ссылке `http://127.0.0.1:5000`
-API endpoint доступен  по ссылке `http://127.0.0.1:5000/api/numbers`
+Веб приложение доступно по ссылке `http://127.0.0.1:5001`
+API endpoint доступен  по ссылке `http://127.0.0.1:5001/api/numbers`
 
 Чтобы добавить новую модель, объявите функцию `def my_model(X): ...` в `service/predict.py`
 и зарегистрируйте её в словаре `MODELS` — после этого её можно выбрать через `-m` / `MODEL_NAME`.
+
+### Отладка в VS Code
+
+Установите расширения Python и Python Debugger от Microsoft. Для конфигурации
+отладки зависимости должны быть установлены в `.venv` (например, через `uv sync`).
+Откройте корень проекта, в панели **Run and Debug** выберите **Flask: Debug API**
+и нажмите **F5**. Откройте `http://127.0.0.1:5001/`.
+
+Конфигурация запускает Flask через `.venv/bin/python` с рабочим каталогом проекта,
+без встроенного отладчика Werkzeug и автоматического перезапуска процесса.
+После изменения кода перезапустите отладку. Модель выбирается через `MODEL_NAME` в `.env`.
+Остановите ранее запущенный сервер на порту 5001 перед запуском отладки.
+
+Для `/` поставьте breakpoint на строку `current_app.logger.info(...)` в `index()`.
+Для `/api/numbers` — на строку `data = parse_data(...)` в `process_numbers()`.
+Этот обработчик вызывается только при **POST** с заголовком
+`Authorization: Bearer <APP_TOKEN из .env>`; можно отправить форму на главной странице.
+GET возвращает 405, отсутствующий или неверный токен — 401, поэтому breakpoint
+в теле обработчика в этих случаях не сработает. `parse_data()` обращается к внешнему
+сайту: breakpoint после этого вызова сработает только после его завершения.
+
+### Данные и обучение модели
+
+```sh
+uv sync --locked
+uv run python -m src.prepare_data --download-only  # один раз скачать исходный CSV (~400 МБ)
+uv run dvc repro                                  # подготовка данных, признаки и обучение
+uv run dvc metrics show                           # MAE, MAPE и результаты CV
+uv run python main.py -m models/model.pkl
+```
+
+Если используется обычный venv, активируйте его, установите `requirements.txt`
+и выполняйте те же команды без `uv run`.
+
+Источник данных: открытый датасет [Russia Real Estate 2018–2021](https://huggingface.co/datasets/daniilakk/Russia_Real_Estate_2018_2021)
+(лицензия CC). Берутся объявления по Москве (`region == 3`) с 2020 года, 1–3 комнаты.
+После очистки остаётся около 170 тыс. объектов.
+
+`src/collect_data.py` собирает свежие объявления через cianparser: запросы идут параллельно,
+без `with_extra_data` и без поштучного сохранения CSV. Сейчас Циан закрыт JS-проверкой
+антибота, и cianparser получает страницы без объявлений, поэтому основным источником
+выбран открытый датасет.
+
+Валидация: holdout 20% и 5-fold CV. Разбиение идёт по домам (координаты + этажность),
+чтобы квартиры из одного дома не попали одновременно в train и test.
+
+| Модель | MAE test, ₽ | MAPE test |
+|---|---|---|
+| baseline_const (медиана) | 4 726 016 | 34.4% |
+| lin_reg | 3 431 486 | 28.4% |
+| lin_reg_log | 3 236 437 | 24.0% |
+| **gbm_log** (HistGradientBoosting, log-цена) | **2 826 411** | **21.4%** |
+
+### Контроль обучения через DVC
+
+Пайплайн описан в `dvc.yaml`. Каждый этап объявляет свои входы, код, параметры
+и выходы. `dvc repro` повторяет только этапы, затронутые изменениями.
+
+| Этап | Вход | Результат |
+|---|---|---|
+| `prepare` | Версия исходного датасета | `data/raw/flats.csv` |
+| `preprocess` | Объявления | `data/processed/train.csv` с признаками и группами домов |
+| `train` | Признаки | `models/model.pkl`, `models/metrics.json` |
+
+В `params.yaml` находятся фильтры региона и даты, правила очистки, доля holdout,
+число CV-фолдов, seed и параметры градиентного бустинга. Значения по умолчанию
+сохраняют прежние настройки обучения. Прямые запуски `python -m src.prepare_data`
+и `python -m src.train` также читают этот файл.
+
+Исходный CSV версионируется через
+`data/external/russia_real_estate_2018_2021.csv.dvc`. Данные и модель хранятся
+в кэше `.dvc/cache`, а их хеши и использованные параметры — в `dvc.lock`.
+Метрики сохраняются в Git, чтобы изменения были видны при ревью.
+После запуска фиксируйте в Git код, `pyproject.toml`, `uv.lock`, `requirements.txt`,
+`params.yaml`, `dvc.yaml`, `dvc.lock`, `.gitignore`, `.dvc/config`, `.dvc/.gitignore`, `.dvcignore`,
+файл исходного датасета с расширением `.dvc` и `models/metrics.json`.
+
+Перед первым экспериментом сохраните исходный код и конфигурацию пайплайна
+в Git: DVC использует текущий коммит как основу экспериментов.
+
+```sh
+uv run dvc exp run --name gbm-lr-003 -S train.learning_rate=0.03
+uv run dvc exp show --only-changed
+uv run dvc exp diff HEAD gbm-lr-003
+uv run dvc exp apply gbm-lr-003  # восстановить параметры и модель эксперимента
+```
+
+`-S` изменяет `params.yaml` и сохраняет результат как эксперимент. Для обычного
+переобучения отредактируйте параметры и выполните `uv run dvc repro`.
+`uv run dvc status` показывает изменившиеся зависимости,
+`uv run dvc dag` — связи этапов, `uv run dvc checkout` восстанавливает
+артефакты из локального кэша. При замене исходного CSV зарегистрируйте новую
+версию через `uv run dvc add data/external/russia_real_estate_2018_2021.csv`,
+затем повторите пайплайн и сохраните обновлённые `.dvc` и `dvc.lock` в Git.
+
+Сейчас используется локальный кэш. Для обмена данными и моделями между машинами
+настройте DVC remote. Пример для отдельного каталога или сетевого диска:
+
+```sh
+uv run dvc remote add --local -d storage /absolute/path/to/dvc-storage
+uv run dvc push
+# На другой машине настройте тот же remote и загрузите нужную версию:
+uv run dvc pull
+```
+
+Локальная конфигурация remote записывается в игнорируемый `.dvc/config.local`.
+После `dvc pull` скачивать исходный CSV вручную не требуется. Без remote загрузка
+идёт из публичного источника; его текущий файл может отличаться от сохранённой
+версии — проверяйте `dvc status` перед запуском.
+
+Описание команд: [DVC Pipelines](https://doc.dvc.org/user-guide/pipelines/defining-pipelines),
+[DVC Experiments](https://doc.dvc.org/user-guide/experiment-management/running-experiments).
 
 ### Признаки
 Используемые данные включают следующие характеристики:
@@ -53,16 +165,6 @@ API endpoint доступен  по ссылке `http://127.0.0.1:5000/api/numb
 * Этаж квартиры
 * Этажей в доме
 
-
-### Версионирование данных с DVC
-
-Исходный датасет отслеживается через `data/external/russia_real_estate_2018_2021.csv.dvc`.
-Данные хранятся в кэше DVC, а их метаданные — в Git.
-
-```sh
-uv sync --locked
-uv run dvc status
-```
 
 ## Содержание курса
 
