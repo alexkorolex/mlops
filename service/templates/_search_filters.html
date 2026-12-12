@@ -1,0 +1,39 @@
+<details class="search-filters" id="search-filters">
+    <summary><span>{{ icon('sliders', 18) }} Настроить поиск объявлений</span>{{ icon('chevron', 17) }}</summary>
+    <div class="filters-content">
+        <p class="field-hint">Город и комнаты берём из формы выше. Остальное — по желанию.</p>
+        <div class="two-columns field-group">
+            <label class="field-label">Тип жилья<select name="object_type" id="object-type"><option value="">Любой</option></select></label>
+            <label class="field-label">Сортировка<select name="sort_by" id="sort-by"><option value="">По умолчанию</option></select></label>
+        </div>
+        <fieldset class="filter-group"><legend>Бюджет, ₽</legend><div class="two-columns"><label class="field-label">От<input name="min_price" type="number" min="0" placeholder="Без ограничения"></label><label class="field-label">До<input name="max_price" type="number" min="0" placeholder="Без ограничения"></label></div></fieldset>
+        <fieldset class="filter-group"><legend>Дом</legend>
+            <div class="two-columns field-group"><label class="field-label">Год постройки от<input type="number" name="min_house_year" min="1800" max="2100" placeholder="Любой"></label><label class="field-label">Год постройки до<input type="number" name="max_house_year" min="1800" max="2100" placeholder="Любой"></label></div>
+            <div class="two-columns"><label class="field-label">Материал<select name="house_material_type" id="house-material"><option value="">Любой</option></select></label><label class="field-label">Доли<select name="flat_share" id="flat-share"><option value="">Не важно</option></select></label></div>
+        </fieldset>
+        <fieldset class="filter-group"><legend>Этажи в объявлениях</legend>
+            <div class="two-columns field-group"><label class="field-label">Этаж от<input type="number" name="min_floor" min="1" placeholder="Любой"></label><label class="field-label">Этаж до<input type="number" name="max_floor" min="1" placeholder="Любой"></label></div>
+            <div class="two-columns"><label class="field-label">Этажей в доме от<input type="number" name="min_total_floor" min="1" placeholder="Любой"></label><label class="field-label">Этажей в доме до<input type="number" name="max_total_floor" min="1" placeholder="Любой"></label></div>
+        </fieldset>
+        <fieldset class="filter-group"><legend>Метро</legend>
+            <div class="field-group"><label class="field-label">Метрополитен<select name="metro" id="metro"><option value="">Не важно</option></select></label></div>
+            <div class="field-group"><label class="field-label">Станция<select name="metro_station" id="metro-station" disabled><option value="">Любая</option></select></label></div>
+            <label class="field-label">Пешком до метро, мин<input type="number" name="metro_foot_minute" min="1" placeholder="Не важно"></label>
+        </fieldset>
+        <fieldset class="filter-group"><legend>Пожелания</legend>
+            <div class="checkbox-list">
+                <label><input type="checkbox" name="is_by_homeowner"> Только от собственника</label>
+                <label><input type="checkbox" name="have_loggia"> Есть лоджия</label>
+                <label><input type="checkbox" name="only_flat"> Без апартаментов</label>
+                <label><input type="checkbox" name="only_apartment"> Только апартаменты</label>
+            </div>
+            <label class="field-label">Балконов минимум<input type="number" name="min_balconies" min="0" placeholder="Не важно"></label>
+        </fieldset>
+        <fieldset class="filter-group"><legend>Объём поиска</legend>
+            <div class="two-columns field-group"><label class="field-label">Со страницы<input type="number" name="start_page" id="start-page" min="1" max="54" value="1" required></label><label class="field-label">По страницу<input type="number" name="end_page" id="end-page" min="1" max="54" value="1" required></label></div>
+            <p class="field-hint" id="pages-hint">Одна страница — около 28 объявлений. Начнём с одной.</p>
+            <div class="checkbox-list"><label><input type="checkbox" name="with_extra_data"> Подробные характеристики <span class="muted">(дольше)</span></label><label><input type="checkbox" name="with_saving_csv"> Сохранить CSV на сервере</label></div>
+        </fieldset>
+        <p class="field-hint options-error" id="options-error" hidden></p>
+    </div>
+</details>

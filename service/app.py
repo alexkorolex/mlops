@@ -3,10 +3,16 @@ from logging.config import dictConfig
 
 import dotenv
 import joblib
-from flask import Blueprint, current_app, render_template, request
+from flask import Blueprint, current_app, jsonify, render_template, request
 from flask_httpauth import HTTPTokenAuth
 
 from service import predict as prediction_models
+from service.parse import (
+    ParseRequestError,
+    build_parse_params,
+    list_options,
+    parse_data,
+)
 
 dictConfig(
     {
@@ -32,7 +38,10 @@ dictConfig(
     }
 )
 
-bp = Blueprint("service", __name__, template_folder="templates")
+bp = Blueprint(
+    "service", __name__, template_folder="templates",
+    static_folder="static", static_url_path="/assets",
+)
 
 
 config = {
@@ -118,3 +127,37 @@ def process_numbers():
         return {"status": "error", "data": str(exc)}, 501
 
     return {"status": "success", "data": price}
+
+
+# Справочники для формы парсера (локации, метро, сортировки и т.д.)
+@bp.route("/api/parse/options", methods=["GET"])
+def parse_options():
+    return {"status": "success", "data": list_options()}
+
+
+# Парсинг объявлений о квартирах с Циана по фильтрам из формы
+@bp.route("/api/parse", methods=["POST"])
+@auth.login_required
+def parse_flats():
+    payload = request.get_json(silent=True)
+    current_app.logger.info(f"Parse request: {payload}")
+
+    try:
+        params = build_parse_params(payload)
+    except ParseRequestError as exc:
+        return {"status": "error", "data": str(exc)}, 400
+
+    current_app.logger.info(f"Parse params: {params}")
+    try:
+        flats = parse_data(params)
+    except Exception as exc:  # сетевые ошибки, капча, изменения вёрстки Циана
+        current_app.logger.exception("Parse failed")
+        return {"status": "error", "data": f"Ошибка парсинга: {exc}"}, 502
+
+    current_app.logger.info(f"Parsed {len(flats)} flats")
+    return jsonify(
+        {
+            "status": "success",
+            "data": {"count": len(flats), "params": params, "flats": flats},
+        }
+    )

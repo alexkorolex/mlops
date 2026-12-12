@@ -1,104 +1,135 @@
+{% from '_icons.html' import icon %}
 <!DOCTYPE html>
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Форма ввода чисел</title>
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            margin: 20px;
-        }
-        
-        .form-container {
-            max-width: 400px;
-            margin: 0 auto;
-        }
-        
-        input[type="number"] {
-            width: 100%;
-            padding: 10px;
-            margin-bottom: 15px;
-            border: 1px solid #ccc;
-            border-radius: 4px;
-        }
-        
-        button {
-            width: 100%;
-            padding: 10px;
-            background-color: #007bff;
-            color: white;
-            border: none;
-            border-radius: 4px;
-            cursor: pointer;
-            margin-top: 10px;
-            margin-bottom: 10px;
-        }
-        
-        button:hover {
-            background-color: #0056b3;
-        }
-    </style>
+    <meta name="theme-color" content="#176b53">
+    <meta name="description" content="Оцените квартиру и найдите похожие объявления в одном месте.">
+    <title>Квадрат — оценка квартиры и поиск объявлений</title>
+    <link rel="icon" href="{{ url_for('service.static', filename='favicon.svg') }}" type="image/svg+xml">
+    <link rel="stylesheet" href="{{ url_for('service.static', filename='css/base.css') }}">
+    <link rel="stylesheet" href="{{ url_for('service.static', filename='css/workspace.css') }}">
+    <link rel="stylesheet" href="{{ url_for('service.static', filename='css/results.css') }}">
+    <script type="module" src="{{ url_for('service.static', filename='js/workspace.js') }}"></script>
 </head>
 <body>
-    <div class="form-container">
-        <h2>Введите параметры квартиры</h2>
-        <form id="numberForm">
-            <input type="number" id="num1" placeholder="Площадь квартиры, м2" required>
-            <input type="number" id="num2" placeholder="Количество комнат" required>
-            <input type="number" id="num3" placeholder="Этажей в доме" required>
-            <input type="number" id="num4" placeholder="Этаж квартиры" required>
-            <input id="token" placeholder="Секретный токен" required>
-            <button type="button" onclick="submitForm()">Отправить</button>
-        </form>
-        <div id="response"></div>
+{% include '_icon_sprite.html' %}
+<a class="skip-link" href="#property-form">Перейти к параметрам квартиры</a>
+<header class="site-header">
+    <div class="header-inner">
+        <a class="brand" href="/" aria-label="Квадрат — на главную">
+            <span class="brand-mark">{{ icon('building') }}</span><span>квадрат<span class="brand-dot">.</span></span>
+        </a>
+        <span class="header-caption">Квартира в цифрах</span>
+        <details class="access" id="access-settings">
+            <summary>{{ icon('key', 16) }} <span id="access-label">Ключ доступа</span><span class="status-dot" id="access-dot"></span></summary>
+            <div class="access-popover">
+                <label class="field-label" for="api-token">Ключ доступа к сервису</label>
+                <div class="token-field">
+                    <input id="api-token" type="password" autocomplete="off" placeholder="Введите ваш токен" aria-describedby="access-hint">
+                    <button class="icon-button" id="toggle-token" type="button" aria-label="Показать ключ" aria-pressed="false">{{ icon('eye', 18) }}</button>
+                </div>
+                <p class="field-hint" id="access-hint">Сохраняется только на время этой вкладки.</p>
+            </div>
+        </details>
+    </div>
+</header>
+
+<main class="page-shell">
+    <div class="page-heading">
+        <p class="eyebrow">ПОНЯТЬ СТОИМОСТЬ. СРАВНИТЬ ВАРИАНТЫ.</p>
+        <h1>Ваша квартира.<br class="mobile-break"> Вся информация рядом.</h1>
+        <p class="page-description">Одна форма для оценки стоимости и поиска похожих объявлений.</p>
     </div>
 
-    <script>
-        function submitForm() {
-            const num1 = document.getElementById('num1').value;
-            const num2 = document.getElementById('num2').value;
-            const num3 = document.getElementById('num3').value;
-            const num4 = document.getElementById('num4').value;
-            const token = document.getElementById('token').value;
+    <div class="workspace">
+        <section class="form-card" aria-labelledby="form-heading">
+            <div class="card-heading">
+                <div><p class="section-overline">ВАШ ОБЪЕКТ</p><h2 id="form-heading">Параметры квартиры</h2></div>
+                <button class="text-button" id="reset-example" type="button" title="Восстановить пример">{{ icon('refresh', 15) }} Пример</button>
+            </div>
+            <form id="property-form">
+                <fieldset class="deal-switch" aria-label="Тип сделки">
+                    <legend class="sr-only">Тип сделки</legend>
+                    <label><input type="radio" name="deal_type" value="sale" checked><span>{{ icon('home', 17) }} Купить</span></label>
+                    <label><input type="radio" name="deal_type" value="rent_long"><span>{{ icon('key', 17) }} Снять</span></label>
+                </fieldset>
 
-            const data = {
-                area: num1,
-                rooms: num2,
-                total_floors: num3,
-                floor: num4
-            };
+                <div class="field-group">
+                    <label class="field-label" for="location">Город</label>
+                    <div class="input-with-icon">{{ icon('pin', 19) }}<input id="location" name="location" type="text" list="locations" value="Москва" required autocomplete="address-level2"></div>
+                    <datalist id="locations"><option value="Москва"></option></datalist>
+                </div>
 
-            fetch('/api/numbers', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                },
-                body: JSON.stringify(data)
-            })
-            .then(response => response.json())
-            .then(data => {
-                if(data['status'] == 'success'){
-                    const price = parseInt(data['data']);
-                    if(price > 0){
-                        const price_millions = parseInt(price / 1000_000);
-                        const price_thousands = parseInt((price % 1000_000) / 1000);
-                        document.getElementById('response').innerText = 'Примерная цена: ' + price_millions + ' млн ' + price_thousands + ' тыc руб.';
-                    } else {
-                        document.getElementById('response').innerText = 'Предсказана отрицательная цена.'
-                    }
-               } else {
-                    document.getElementById('response').innerText = 'Ошибка при обработке данных на сервере';
-                }
-                
-            })
-            .catch(error => {
-                console.error('Ошибка:', error);
-                document.getElementById('response').innerText = 'Произошла ошибка при отправке данных';
-            });
-        }
-    </script>
+                <fieldset class="field-group rooms-field">
+                    <legend class="field-label">Количество комнат</legend>
+                    <div class="room-options">
+                        <label><input type="radio" name="rooms" value="studio"><span>Студия</span></label>
+                        <label><input type="radio" name="rooms" value="1"><span>1</span></label>
+                        <label><input type="radio" name="rooms" value="2" checked><span>2</span></label>
+                        <label><input type="radio" name="rooms" value="3"><span>3</span></label>
+                        <label><input type="radio" name="rooms" value="4"><span>4</span></label>
+                        <label><input type="radio" name="rooms" value="5"><span>5+</span></label>
+                    </div>
+                </fieldset>
+
+                <div class="field-group">
+                    <label class="field-label" for="area">Общая площадь</label>
+                    <div class="input-with-unit"><input id="area" name="area" type="number" min="10" max="1000" step="0.1" value="56" required><span>м²</span></div>
+                </div>
+                <div class="two-columns field-group">
+                    <div><label class="field-label" for="floor">Этаж квартиры</label><input id="floor" name="floor" type="number" min="1" value="7" required></div>
+                    <div><label class="field-label" for="total-floors">Этажей в доме</label><input id="total-floors" name="total_floors" type="number" min="1" max="150" value="16" required></div>
+                </div>
+
+                {% include '_search_filters.html' %}
+
+                <div class="form-footer">
+                    <p class="form-error" id="form-error" role="alert" hidden></p>
+                    <button class="primary-button" id="submit-button" type="submit"><span id="submit-label">Оценить и найти</span>{{ icon('arrow', 19) }}</button>
+                    <p class="submit-hint">{{ icon('sparkles', 14) }} Параметры уже заполнены — можно попробовать</p>
+                </div>
+            </form>
+        </section>
+
+        <div class="results-column" aria-label="Результаты оценки и поиска">
+            <section class="estimate-card" id="estimate-panel" data-state="idle" aria-labelledby="estimate-heading">
+                <div class="estimate-top"><span class="estimate-icon">{{ icon('sparkles', 21) }}</span><span class="estimate-badge" id="estimate-status">Оценка модели</span></div>
+                <h2 id="estimate-heading">Ориентировочная стоимость</h2>
+                <p class="property-summary" id="estimate-property">Москва · 2 комнаты · 56 м²</p>
+                <p class="estimate-price" id="estimate-price" aria-live="polite">— <span>₽</span></p>
+                <p class="estimate-message" id="estimate-message" role="status">Узнайте стоимость квартиры по её характеристикам.</p>
+                <div class="estimate-bottom"><div><span>За квадратный метр</span><strong id="price-per-meter">— ₽/м²</strong></div><div class="estimate-note">{{ icon('building', 17) }}<span>Площадь, комнаты<br>и особенности дома</span></div></div>
+            </section>
+
+            <div class="market-stats">
+                <section class="stat-card" aria-label="Медианная цена объявлений"><span class="stat-icon">{{ icon('chart', 19) }}</span><div><p id="median-label">Медиана объявлений</p><strong id="market-median">— ₽</strong><span id="median-note">После поиска на Циане</span></div></section>
+                <section class="stat-card" aria-label="Количество найденных объявлений"><span class="stat-icon">{{ icon('list', 19) }}</span><div><p>Найдено вариантов</p><strong id="market-count">—</strong><span id="count-note">По вашим параметрам</span></div></section>
+            </div>
+
+            <section class="listings-panel" aria-labelledby="listings-heading">
+                <div class="listings-heading"><div><h2 id="listings-heading">Похожие объявления</h2><p id="search-summary">Тот же город и количество комнат</p></div><span class="source-label"><span class="source-dot"></span>Циан</span></div>
+                <div class="listings-placeholder" id="listings-placeholder" data-state="idle">
+                    <div class="empty-illustration" aria-hidden="true"><div class="illustration-house">{{ icon('building', 46) }}</div><span class="illustration-search">{{ icon('search', 20) }}</span></div>
+                    <h3 id="listings-state-title">Найдём, с чем сравнить</h3>
+                    <p id="listings-state-message" role="status">Запустите поиск — здесь появятся цены,<br>адреса и характеристики квартир.</p>
+                </div>
+                <div class="listings-list" id="listings-list" hidden></div>
+                <div class="listings-footnote">{{ icon('info', 15) }}<span>Оценка и поиск работают независимо. Объявления могут загружаться дольше.</span></div>
+            </section>
+            <p class="model-context">Модель обучена на продажах 1–3-комнатных квартир в Москве. Для других параметров доступен поиск объявлений.</p>
+        </div>
+    </div>
+    <footer class="page-footer"><span>квадрат.</span><p>Меньше вкладок. Больше ясности.</p></footer>
+</main>
+
+<template id="listing-template">
+    <article class="listing-card">
+        <div class="listing-main"><div class="listing-symbol" aria-hidden="true">{{ icon('building', 25) }}</div><div class="listing-description"><h3 class="listing-title"></h3><p class="listing-address"></p><p class="listing-metro"></p></div><div class="listing-pricing"><strong class="listing-price"></strong><span class="listing-unit-price"></span></div></div>
+        <div class="listing-footer"><span class="listing-tag"></span><a class="listing-link" target="_blank" rel="noopener noreferrer">На Циане {{ icon('external', 13) }}</a></div>
+        <details class="listing-details" hidden><summary>Все характеристики {{ icon('chevron', 13) }}</summary><dl></dl></details>
+    </article>
+</template>
 </body>
-</head>
 </html>
