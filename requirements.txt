@@ -9,5 +9,6 @@ dvc
 flask-cors
 boto3
 python-dotenv
+PyYAML>=6.0.3
 flask_httpauth 
 locust

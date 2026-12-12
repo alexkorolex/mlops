@@ -1,2 +1,12 @@
 *.pyc
 *.log
+.env
+__pycache__/
+.venv/
+venv/
+.pytest_cache/
+/dvc_plots/
+/data/external/*.csv
+/data/raw/
+/data/processed/
+models/*.pkl
