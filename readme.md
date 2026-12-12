@@ -46,9 +46,10 @@ API endpoint доступен  по ссылке `http://127.0.0.1:5001/api/numb
 Чтобы добавить новую модель, объявите функцию `def my_model(X): ...` в `service/predict.py`
 и зарегистрируйте её в словаре `MODELS` — после этого её можно выбрать через `-m` / `MODEL_NAME`.
 
-### Запуск в Docker: app и Ollama
+### Запуск в Docker: app, Ollama и PostgreSQL
 
-Если `.env` ещё нет, скопируйте `.env.example` в `.env` и задайте `APP_TOKEN`.
+Если `.env` ещё нет, скопируйте `.env.example` в `.env` и задайте `APP_TOKEN`
+и `POSTGRES_PASSWORD`.
 Переменные окружения имеют приоритет над значениями из `.env` и `.env.example`.
 
 ```sh
@@ -85,9 +86,24 @@ docker compose logs -f app ollama
 docker compose down
 ```
 
-`docker compose down` сохраняет том с моделями. Версия образа Ollama закреплена
+`docker compose down` сохраняет тома с моделями и базой данных. Версия образа Ollama закреплена
 в `docker-compose.yml`; её можно переопределить через `OLLAMA_VERSION`.
 Описание запуска Ollama: [официальная документация](https://docs.ollama.com/docker).
+
+### PostgreSQL
+
+Сервис `postgres` использует PostgreSQL 16 и постоянный том `postgres_data`.
+На хосте база доступна по `localhost:5432`, внутри Compose — по `postgres:5432`.
+Настройки задаются в `.env`: `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`
+и `POSTGRES_PORT`. По умолчанию имя базы и пользователь — `mlops`.
+Контейнер `app` получает параметры подключения через стандартные переменные
+`PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD` и ожидает готовности базы.
+
+```sh
+docker compose up -d --wait postgres
+docker compose ps postgres
+docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
 
 ### CI/CD
 
