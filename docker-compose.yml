@@ -8,6 +8,10 @@ services:
       MODEL_NAME: ${MODEL_NAME:-baseline_const}
       ORIGIN: ${ORIGIN:-http://localhost:5001}
       OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:4b}
+      OLLAMA_TIMEOUT: ${OLLAMA_TIMEOUT:-180}
+      RAG_INITIALIZE: ${RAG_INITIALIZE:-true}
+      RAG_CSV_PATH: /app/service/rag_data/flats.csv
       PGHOST: postgres
       PGPORT: "5432"
       PGDATABASE: ${POSTGRES_DB:-mlops}
