@@ -14,8 +14,26 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  quality:
+    name: CI — Ruff and pytest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.11.28"
+          python-version: "3.12"
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run --locked ruff check .
+      - run: uv run --locked pytest -q
+
   build_app:
     name: CI — build app
+    needs: quality
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -69,11 +87,11 @@ jobs:
 
       - name: Download Domclick workbooks from Google Drive
         run: >-
-          uv run --locked gdown --no-cookies --timeout 60 --retries 3
+          uv run --no-sync gdown --no-cookies --timeout 60 --retries 3
           --output datasets https://drive.google.com/drive/folders/1b89ehS-koV4PfqvrzQjsn67-dssi-3CM
 
       - name: Convert workbooks to CSV, prepare data and train model
-        run: uv run --locked dvc repro
+        run: uv run --no-sync dvc repro
 
       - name: Check CSV and model outputs
         run: |

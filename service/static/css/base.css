@@ -43,7 +43,13 @@ summary::-webkit-details-marker { display: none; }
 .brand-mark { width: 37px; height: 37px; border-radius: 11px; color: white; background: var(--green); display: grid; place-items: center; }
 .brand-dot { color: var(--green); }
 .header-caption { margin-left: 4px; padding-left: 24px; border-left: 1px solid var(--line); color: var(--muted); font-size: 12px; }
-.access { position: relative; margin-left: auto; }
+.header-link { display: inline-flex; align-items: center; gap: 7px; color: var(--green); margin-left: auto; font-size: 13px; font-weight: 550; min-height: 40px; }
+.header-link:hover { text-decoration: underline; }
+.access { position: relative; }
+@media (max-width: 500px) {
+    .header-link { justify-content: center; min-width: 36px; }
+    .header-link span, .access > summary > .icon { display: none; }
+}
 .access > summary { display: flex; align-items: center; gap: 9px; min-height: 40px; padding: 0 12px; font-size: 12px; color: #52665a; border: 1px solid var(--line); border-radius: 8px; }
 .status-dot, .source-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; background: #9ca9a0; }
 .status-dot.is-ready { background: var(--green); }

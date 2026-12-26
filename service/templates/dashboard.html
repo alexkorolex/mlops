@@ -1,0 +1,84 @@
+{% from '_icons.html' import icon %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Мониторинг модели — Квадрат</title>
+    <link rel="icon" href="{{ url_for('service.static', filename='favicon.svg') }}">
+    {% for name in ['base', 'workspace', 'dashboard'] %}
+    <link rel="stylesheet" href="{{ url_for('service.static', filename='css/' ~ name ~ '.css') }}">
+    {% endfor %}
+    <script type="module" src="{{ url_for('service.static', filename='js/dashboard.js') }}"></script>
+</head>
+<body>
+{% include '_icon_sprite.html' %}
+<header class="site-header">
+    <div class="header-inner">
+        <a class="brand" href="/" aria-label="Квадрат — на главную">
+            <span class="brand-mark">{{ icon('building') }}</span><span>квадрат<span class="brand-dot">.</span></span>
+        </a>
+        <a class="header-link" href="/" aria-label="К оценке квартиры">{{ icon('home', 17) }} <span>К оценке квартиры</span></a>
+        <button id="logout" class="text-button" hidden>{{ icon('key', 16) }} Сменить ключ</button>
+    </div>
+</header>
+<main class="page-shell">
+    <form class="form-card login" id="login" hidden>
+        <span class="brand-mark">{{ icon('chart') }}</span>
+        <h1>Мониторинг модели</h1>
+        <p>Введите ключ сервиса, чтобы увидеть запросы и прогнозы стоимости квартир.</p>
+        <label class="field-label" for="token">Ключ доступа</label>
+        <input id="token" type="password" autocomplete="off" required>
+        <button class="primary-button">Открыть дашборд {{ icon('arrow', 18) }}</button>
+    </form>
+    <p id="notice" role="status">Загружаем историю…</p>
+    <div id="report" hidden>
+        <div class="page-heading">
+            <div>
+                <p class="eyebrow">ОЦЕНКА КВАРТИР</p>
+                <h1>Мониторинг модели</h1>
+            </div>
+            <div class="controls">
+                <span id="updated"></span>
+                <select id="days" aria-label="Период">
+                    <option value="7">7 дней</option>
+                    <option value="14">14 дней</option>
+                    <option value="30">30 дней</option>
+                </select>
+                <button id="refresh" class="icon-button" aria-label="Обновить" title="Обновить">{{ icon('refresh', 18) }}</button>
+            </div>
+        </div>
+        <div class="metrics">
+            {% for key, label, symbol in [('total', 'Запросы', 'list'), ('errors', 'Ошибки', 'info'), ('avg_ms', 'Среднее время ответа', 'refresh'), ('avg_price', 'Средний прогноз', 'building')] %}
+            <section class="panel metric">
+                <h2>{{ icon(symbol, 17) }} {{ label }}</h2>
+                <strong id="{{ key }}"></strong>
+            </section>
+            {% endfor %}
+        </div>
+        <section class="panel chart">
+            <div class="section-title">
+                <h2>Запросы по дням</h2>
+                <div class="legend"><span>Успешные</span><span>Ошибки</span></div>
+            </div>
+            <div id="bars" aria-label="Динамика запросов по дням"></div>
+        </section>
+        <section class="panel history">
+            <div class="section-title"><h2>История запросов</h2><span>Время по Москве</span></div>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Дата и время</th><th>Город</th><th>Комнаты</th><th>Площадь</th><th>Этаж</th><th>Модель</th><th>Ответ</th><th>Время</th></tr></thead>
+                    <tbody id="rows"></tbody>
+                </table>
+            </div>
+            <p id="empty" hidden>За этот период запросов нет. <a href="/">Оценить квартиру →</a></p>
+            <nav class="pagination" aria-label="Страницы истории">
+                <button id="prev">← Назад</button>
+                <span id="range"></span>
+                <button id="next">Далее →</button>
+            </nav>
+        </section>
+    </div>
+</main>
+</body>
+</html>

@@ -11,8 +11,12 @@ def load_config[T](path: Path, section: str, config_type: type[T]) -> T:
     """Load one section, rejecting missing sections and unknown settings."""
     with path.open(encoding="utf-8") as stream:
         document: Any = yaml.safe_load(stream)
-    if not isinstance(document, dict) or not isinstance(document.get(section), dict):
-        raise ValueError(f"Expected a '{section}' mapping in {path}")
+    if not isinstance(document, dict):
+        raise TypeError(f"Expected a mapping in {path}")
+    if section not in document:
+        raise ValueError(f"Missing '{section}' in {path}")
+    if not isinstance(document[section], dict):
+        raise TypeError(f"Expected a '{section}' mapping in {path}")
     try:
         return config_type(**document[section])
     except TypeError as error:

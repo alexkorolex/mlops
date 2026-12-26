@@ -1,31 +1,27 @@
 import argparse
+import logging
 import sys
 
-from flask import Flask
-from flask_cors import CORS
+from service.app import create_app
 
-from service.app import CORS_ORIGIN, MODEL_NAME, bp, load_predictor
 
-app = Flask(__name__)
-CORS(app, resources={r"/api/*": {"origins": CORS_ORIGIN}})
-app.register_blueprint(bp)
-app.config["predict"] = load_predictor(MODEL_NAME)
-
-if __name__ == "__main__":
-    """Parse arguments and run lifecycle steps"""
+def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
-        "-m",
-        "--model",
-        help="Имя модели из service/predict.py или путь к сохранённой .pkl модели",
-        default=MODEL_NAME,
+        "-m", "--model", help="Имя модели из service/predict.py или путь к .pkl"
     )
     parser.add_argument("-p", "--port", type=int, default=5000, help="Порт сервера")
     args = parser.parse_args()
-
-    app.config["predict"] = load_predictor(args.model)
-    app.logger.info(f"Use model: {args.model}")
-    # Под отладчиком reloader запускает приложение в дочернем процессе,
-    # и брейкпоинты в ручках не срабатывают — отключаем его.
+    application = create_app({"MODEL_NAME": args.model} if args.model else None)
     under_debugger = "debugpy" in sys.modules
-    app.run(port=args.port, debug=True, use_reloader=not under_debugger)
+    application.run(port=args.port, debug=True, use_reloader=not under_debugger)
+
+
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s"
+)
+if __name__ == "__main__":
+    main()
+else:
+    # Preserve the main:app entry point used by Gunicorn and Flask CLI.
+    app = create_app()

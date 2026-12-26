@@ -53,3 +53,15 @@ export class ApiClient {
         return payload.data;
     }
 }
+
+/** @returns {string} */
+export function readToken() {
+    try { return sessionStorage.getItem("kvadrat.access") || ""; }
+    catch { return ""; }
+}
+
+/** @param {string} token @returns {void} */
+export function saveToken(token) {
+    try { sessionStorage.setItem("kvadrat.access", token); }
+    catch { /* Access also works when storage is disabled. */ }
+}
