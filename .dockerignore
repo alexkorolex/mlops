@@ -9,6 +9,7 @@ venv/
 **/*.py[cod]
 **/*.log
 data/
+datasets/
 models/
 .pytest_cache/
 .vscode/

@@ -10,3 +10,5 @@ venv/
 /data/raw/
 /data/processed/
 models/*.pkl
+
+datasets/

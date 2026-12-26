@@ -1,6 +1,5 @@
 prepare:
-  region: 3
-  date_from: "2020-01-01"
+  city: "Москва"
 
 preprocess:
   rooms: [1, 2, 3]

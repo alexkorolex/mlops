@@ -67,19 +67,7 @@ jobs:
       - name: Install locked dependencies
         run: uv sync --locked --no-dev
 
-      - name: Restore versioned source dataset
-        uses: actions/cache@v6.1.0
-        with:
-          path: data/external/russia_real_estate_2018_2021.csv
-          key: source-data-v1-${{ hashFiles('data/external/*.dvc') }}
-
-      - name: Download source dataset
-        run: uv run python -m src.prepare_data --download-only
-
-      - name: Cache the recorded dataset version
-        run: uv run dvc commit --no-relink data/external/russia_real_estate_2018_2021.csv.dvc < /dev/null
-
-      - name: Prepare data and train model
+      - name: Convert local datasets, prepare data and train model
         run: uv run dvc repro
 
       - name: Record source commit
@@ -98,6 +86,6 @@ jobs:
             params.yaml
             dvc.yaml
             dvc.lock
-            data/external/russia_real_estate_2018_2021.csv.dvc
+            datasets/*.xlsx
             pyproject.toml
             uv.lock

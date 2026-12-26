@@ -1,26 +1,26 @@
 {
-  "best": "gbm_log",
-  "n_samples": 168619,
+  "best": "lin_reg_log",
+  "n_samples": 67,
   "metrics": {
     "baseline_const": {
       "cv_mae": null,
-      "test_mae": 4726016,
-      "test_mape": 0.3443
+      "test_mae": 3429266,
+      "test_mape": 0.2081
     },
     "lin_reg": {
-      "cv_mae": 3286560,
-      "test_mae": 3431486,
-      "test_mape": 0.2837
+      "cv_mae": 2735141,
+      "test_mae": 2065468,
+      "test_mape": 0.1075
     },
     "lin_reg_log": {
-      "cv_mae": 3030899,
-      "test_mae": 3236437,
-      "test_mape": 0.2404
+      "cv_mae": 2957930,
+      "test_mae": 1719215,
+      "test_mape": 0.0941
     },
     "gbm_log": {
-      "cv_mae": 2708847,
-      "test_mae": 2826411,
-      "test_mape": 0.2142
+      "cv_mae": 3223704,
+      "test_mae": 2901915,
+      "test_mape": 0.1473
     }
   }
 }

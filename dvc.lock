@@ -3,59 +3,66 @@ stages:
   prepare:
     cmd: python -m src.prepare_data
     deps:
-    - path: data/external/russia_real_estate_2018_2021.csv
+    - path: data/external/domclick.csv
       hash: md5
-      md5: 00af12733984c983b49f412cef232a9f
-      size: 408179741
+      md5: d8bc52a014fc40e1da1a78329cc78afd
+      size: 416209
     - path: pyproject.toml
       hash: md5
-      md5: 12ffd34220ae79b43e5ec22c7ac8c55f
-      size: 506
+      md5: 1f2c2671bf190965cf0a68bd4119fd2f
+      size: 529
     - path: src/config.py
       hash: md5
-      md5: a0c4bb9f817222cf4d6333b7f4b3da73
-      size: 3150
+      md5: 09003a49b43330527d39194ce17244d5
+      size: 3063
+    - path: src/dataset_conversion.py
+      hash: md5
+      md5: fe2d88ed63d839fa1ec56391423fb2cd
+      size: 3871
+    - path: src/domclick_data.py
+      hash: md5
+      md5: 536f3ee7556a88b7a66ffed44a496623
+      size: 4843
     - path: src/prepare_data.py
       hash: md5
-      md5: 18047f1d3dcff020b01f771f09a04930
-      size: 5709
+      md5: b809b7ee9b25892f462e3c3c6cb8a611
+      size: 3007
     - path: uv.lock
       hash: md5
-      md5: ad2e239f02ce525b3b7c575deae30a4b
-      size: 972769
+      md5: 5b69a31994845f9440f4ece367675663
+      size: 974292
     params:
       params.yaml:
         prepare:
-          region: 3
-          date_from: '2020-01-01'
+          city: Москва
     outs:
     - path: data/raw/flats.csv
       hash: md5
-      md5: 12cfb9c3fe19e6868733ea48d9648e70
-      size: 11525705
+      md5: 55c615d065d16aa942e0f17da31a2d45
+      size: 19192
   preprocess:
     cmd: python -m src.preprocess
     deps:
     - path: data/raw/flats.csv
       hash: md5
-      md5: 12cfb9c3fe19e6868733ea48d9648e70
-      size: 11525705
+      md5: 55c615d065d16aa942e0f17da31a2d45
+      size: 19192
     - path: pyproject.toml
       hash: md5
-      md5: 12ffd34220ae79b43e5ec22c7ac8c55f
-      size: 506
+      md5: 1f2c2671bf190965cf0a68bd4119fd2f
+      size: 529
     - path: src/config.py
       hash: md5
-      md5: a0c4bb9f817222cf4d6333b7f4b3da73
-      size: 3150
+      md5: 09003a49b43330527d39194ce17244d5
+      size: 3063
     - path: src/preprocess.py
       hash: md5
       md5: dd31176be2aba57cdd022e2f92e6cb20
       size: 4645
     - path: uv.lock
       hash: md5
-      md5: ad2e239f02ce525b3b7c575deae30a4b
-      size: 972769
+      md5: 5b69a31994845f9440f4ece367675663
+      size: 974292
     params:
       params.yaml:
         preprocess:
@@ -72,27 +79,27 @@ stages:
     outs:
     - path: data/processed/train.csv
       hash: md5
-      md5: a01ca0e1e32b13330f1bd51c1a9b09c9
-      size: 11088653
+      md5: 5258ff8efa7f5e88ba1975a51a3cc15b
+      size: 6261
   train:
     cmd: python -m src.train --data data/processed/train.csv --prepared
     deps:
     - path: data/processed/train.csv
       hash: md5
-      md5: a01ca0e1e32b13330f1bd51c1a9b09c9
-      size: 11088653
+      md5: 5258ff8efa7f5e88ba1975a51a3cc15b
+      size: 6261
     - path: pyproject.toml
       hash: md5
-      md5: 12ffd34220ae79b43e5ec22c7ac8c55f
-      size: 506
+      md5: 1f2c2671bf190965cf0a68bd4119fd2f
+      size: 529
     - path: service/predict.py
       hash: md5
       md5: a7b3f488105883fdd6fcf39788b262fe
       size: 992
     - path: src/config.py
       hash: md5
-      md5: a0c4bb9f817222cf4d6333b7f4b3da73
-      size: 3150
+      md5: 09003a49b43330527d39194ce17244d5
+      size: 3063
     - path: src/preprocess.py
       hash: md5
       md5: dd31176be2aba57cdd022e2f92e6cb20
@@ -103,8 +110,8 @@ stages:
       size: 8122
     - path: uv.lock
       hash: md5
-      md5: ad2e239f02ce525b3b7c575deae30a4b
-      size: 972769
+      md5: 5b69a31994845f9440f4ece367675663
+      size: 974292
     params:
       params.yaml:
         train:
@@ -117,9 +124,38 @@ stages:
     outs:
     - path: models/metrics.json
       hash: md5
-      md5: 82c72305fada3ef906c6e9c5d528d311
+      md5: 47baedc330e7245f751e0aa886fd7e76
       size: 482
     - path: models/model.pkl
       hash: md5
-      md5: e9e981c49067a02dbb774bcd58c531b9
-      size: 1090798
+      md5: 6920f411b2cfef8a1ced35fa1e381b90
+      size: 1182
+  convert:
+    cmd: python -m src.convert_data
+    deps:
+    - path: datasets
+      hash: md5
+      md5: 1656b51d9d99af6170a3e23dffe4f051.dir
+      size: 590521
+      nfiles: 5
+    - path: pyproject.toml
+      hash: md5
+      md5: 1f2c2671bf190965cf0a68bd4119fd2f
+      size: 529
+    - path: src/convert_data.py
+      hash: md5
+      md5: 92c8e662bf59213c6e388f0ac16c82dc
+      size: 822
+    - path: src/dataset_conversion.py
+      hash: md5
+      md5: fe2d88ed63d839fa1ec56391423fb2cd
+      size: 3871
+    - path: uv.lock
+      hash: md5
+      md5: 5b69a31994845f9440f4ece367675663
+      size: 974292
+    outs:
+    - path: data/external/domclick.csv
+      hash: md5
+      md5: d8bc52a014fc40e1da1a78329cc78afd
+      size: 416209
