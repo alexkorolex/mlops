@@ -9,8 +9,12 @@ venv/
 **/*.py[cod]
 **/*.log
 data/
+datasets/
 models/
 .pytest_cache/
+.ruff_cache/
+instance/
+*.sqlite3*
 .vscode/
 .agents/
 .codex/

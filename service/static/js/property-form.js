@@ -1,3 +1,4 @@
+import { readToken, saveToken } from "./api.js";
 import { element } from "./dom.js";
 import { PropertyRequest } from "./property-request.js";
 
@@ -14,7 +15,8 @@ export class PropertyForm {
 
     /** @returns {void} */
     initialize() {
-        try { this.tokenInput.value = sessionStorage.getItem("kvadrat.access") || ""; } catch { /* Storage may be disabled. */ }
+        this.tokenInput.value = readToken();
+        element(this.root, ".header-link", HTMLAnchorElement).addEventListener("click", () => this.rememberToken());
         this.updateAccess();
         this.tokenInput.addEventListener("input", () => this.updateAccess());
         element(this.root, "#toggle-token", HTMLButtonElement).addEventListener("click", () => this.toggleToken());
@@ -44,7 +46,7 @@ export class PropertyForm {
 
     /** @returns {void} */
     rememberToken() {
-        try { sessionStorage.setItem("kvadrat.access", this.token()); } catch { /* No storage is required to submit. */ }
+        saveToken(this.token());
     }
 
     /** @param {string} message @returns {void} */

@@ -12,12 +12,24 @@ dependencies = [
     "flask>=3.1.3",
     "flask-cors>=6.0.5",
     "flask-httpauth>=4.8.1",
+    "gdown>=6.5.2",
     "gunicorn>=23.0.0",
     "jupyter>=1.1.1",
     "locust>=2.47.0",
     "matplotlib>=3.11.2",
+    "openpyxl>=3.1.5",
     "pandas>=3.1.1",
     "python-dotenv>=1.2.4",
     "pyyaml>=6.0.3",
     "scikit-learn>=1.9.1",
 ]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.4",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

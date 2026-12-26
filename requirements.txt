@@ -1,5 +1,6 @@
 cianparser
 pandas
+openpyxl>=3.1.5
 flask
 gunicorn>=23.0.0
 jupyter
@@ -7,6 +8,7 @@ scikit-learn
 matplotlib
 black
 dvc
+gdown>=6.5.2
 flask-cors
 boto3
 python-dotenv

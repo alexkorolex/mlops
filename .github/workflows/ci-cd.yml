@@ -3,7 +3,7 @@ name: CI and model delivery
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, feat/cicd]
   workflow_dispatch:
 
 permissions:
@@ -14,8 +14,26 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  quality:
+    name: CI — Ruff and pytest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.11.28"
+          python-version: "3.12"
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run --locked ruff check .
+      - run: uv run --locked pytest -q
+
   build_app:
     name: CI — build app
+    needs: quality
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -67,20 +85,22 @@ jobs:
       - name: Install locked dependencies
         run: uv sync --locked --no-dev
 
-      - name: Restore versioned source dataset
-        uses: actions/cache@v6.1.0
-        with:
-          path: data/external/russia_real_estate_2018_2021.csv
-          key: source-data-v1-${{ hashFiles('data/external/*.dvc') }}
+      - name: Download Domclick workbooks from Google Drive
+        run: >-
+          uv run --no-sync gdown --no-cookies --timeout 60 --retries 3
+          --output datasets https://drive.google.com/drive/folders/1b89ehS-koV4PfqvrzQjsn67-dssi-3CM
 
-      - name: Download source dataset
-        run: uv run python -m src.prepare_data --download-only
+      - name: Convert workbooks to CSV, prepare data and train model
+        run: uv run --no-sync dvc repro
 
-      - name: Cache the recorded dataset version
-        run: uv run dvc commit --no-relink data/external/russia_real_estate_2018_2021.csv.dvc < /dev/null
-
-      - name: Prepare data and train model
-        run: uv run dvc repro
+      - name: Check CSV and model outputs
+        run: |
+          test -s data/external/domclick.csv
+          test -s models/model.pkl
+          jq -e '
+            (.n_samples | type == "number" and . > 0) and
+            (.metrics[.best].test_mae | type == "number" and . >= 0)
+          ' models/metrics.json
 
       - name: Record source commit
         run: git rev-parse HEAD > models/source-commit.txt
@@ -98,6 +118,5 @@ jobs:
             params.yaml
             dvc.yaml
             dvc.lock
-            data/external/russia_real_estate_2018_2021.csv.dvc
             pyproject.toml
             uv.lock

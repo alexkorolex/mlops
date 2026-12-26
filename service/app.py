@@ -1,12 +1,23 @@
+"""Flask application, authenticated valuation and monitoring routes."""
+
+import math
 import os
-from logging.config import dictConfig
+import sqlite3
+from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
+from secrets import compare_digest
+from time import perf_counter
+from typing import Any
 
 import dotenv
 import joblib
-from flask import Blueprint, current_app, jsonify, render_template, request
+from flask import Blueprint, Flask, current_app, jsonify, render_template, request
+from flask.typing import ResponseReturnValue
+from flask_cors import CORS
 from flask_httpauth import HTTPTokenAuth
 
 from service import predict as prediction_models
+from service.monitoring import DashboardQuery, PredictionEvent, PredictionHistory
 from service.parse import (
     ParseRequestError,
     build_parse_params,
@@ -14,147 +25,173 @@ from service.parse import (
     parse_data,
 )
 
-dictConfig(
-    {
-        "version": 1,
-        "formatters": {
-            "default": {
-                "format": "[%(asctime)s] %(levelname)s in %(module)s: %(message)s",
-            }
-        },
-        "handlers": {
-            "console": {
-                "class": "logging.StreamHandler",
-                "stream": "ext://sys.stdout",
-                "formatter": "default",
-            },
-            "file": {
-                "class": "logging.FileHandler",
-                "filename": "service/flask.log",
-                "formatter": "default",
-            },
-        },
-        "root": {"level": "DEBUG", "handlers": ["console", "file"]},
-    }
-)
 
-bp = Blueprint(
-    "service", __name__, template_folder="templates",
-    static_folder="static", static_url_path="/assets",
-)
-
-
-config = {
-    **dotenv.dotenv_values(".env.example"),
-    **{k: v for k, v in dotenv.dotenv_values(".env").items() if v is not None},
-    **{
-        key: os.environ[key]
-        for key in ("APP_TOKEN", "MODEL_NAME", "ORIGIN")
-        if key in os.environ
-    },
-}
-
-
-CORS_ORIGIN = config.get("ORIGIN", "http://localhost:5001")
-
-
-auth = HTTPTokenAuth(scheme="Bearer")
-tokens = {
-    config["APP_TOKEN"]: "user1",
-}
-
-
-@auth.verify_token
-def verify_token(token):
-    if token in tokens:
-        return tokens[token]
-
-
-# Модель по умолчанию задаётся в .env
-MODEL_NAME = config.get("MODEL_NAME", "baseline_const")
-
-
-def load_predictor(name):
-    """Возвращает predict(X) по имени модели из predict.py или пути к .pkl."""
+def load_predictor(name: str) -> Callable[[list[list[float]]], Sequence[float]]:
     if name in prediction_models.MODELS:
         return prediction_models.MODELS[name]
     return joblib.load(name).predict
 
 
-# Маршрут для отображения формы
-@bp.route("/")
+def create_app(overrides: Mapping[str, Any] | None = None) -> Flask:
+    app = Flask(__name__, static_folder=None)
+    defaults = dotenv.dotenv_values(Path(app.root_path).parent / ".env.example")
+    local = dotenv.dotenv_values(".env")
+    for key in ("APP_TOKEN", "MODEL_NAME", "ORIGIN", "MONITORING_DB"):
+        app.config[key] = os.environ.get(key, local.get(key) or defaults.get(key))
+    app.config.update(overrides or {})
+    app.config["predict"] = load_predictor(app.config["MODEL_NAME"])
+    app.extensions["history"] = PredictionHistory(
+        Path(app.config["MONITORING_DB"] or "instance/monitoring.sqlite3")
+    )
+    CORS(app, resources={r"/api/*": {"origins": app.config["ORIGIN"]}})
+    app.register_blueprint(_routes())
+    app.logger.info("event=app_ready model=%s", app.config["MODEL_NAME"])
+    return app
+
+
+def _routes() -> Blueprint:
+    bp = Blueprint(
+        "service",
+        __name__,
+        template_folder="templates",
+        static_folder="static",
+        static_url_path="/assets",
+    )
+    auth = HTTPTokenAuth(scheme="Bearer")
+    auth.verify_token(verify_token)
+    bp.get("/")(index)
+    bp.get("/dashboard")(dashboard)
+    bp.get("/api/monitoring")(auth.login_required(monitoring))
+    bp.post("/api/numbers")(auth.login_required(process_numbers))
+    bp.get("/api/parse/options")(parse_options)
+    bp.post("/api/parse")(auth.login_required(parse_flats))
+    return bp
+
+
+def verify_token(token: str) -> str | None:
+    expected = current_app.config["APP_TOKEN"]
+    if token and expected and compare_digest(token.encode(), expected.encode()):
+        return "user1"
+    return None
+
+
 def index() -> str:
     current_app.logger.info("Rendering index.html")
     return render_template("index.html")
 
 
-# Маршрут для обработки данных формы
-@bp.route("/api/numbers", methods=["POST"])
-@auth.login_required
-def process_numbers():
+def dashboard() -> str:
+    return render_template("dashboard.html")
 
-    data = request.get_json()
 
-    current_app.logger.info(f"Requst data: {data}")
+def monitoring() -> ResponseReturnValue:
     try:
-        total_meters = float(data["area"])
-        floors_count = int(data["total_floors"])
-        rooms_1 = int(data["rooms"]) == 1
-        rooms_2 = int(data["rooms"]) == 2
-        rooms_3 = int(data["rooms"]) == 3
-        location = data.get("location", "Москва")
-        first_floor = int(data["floor"]) == 1
-        last_floor = int(data["floor"]) == floors_count
+        query = DashboardQuery(
+            days=int(request.args.get("days", "7")),
+            page=int(request.args.get("page", "1")),
+        )
     except ValueError:
-        return {"status": "error", "data": "Ошибка парсинга данных"}
+        return {"status": "error", "data": "Проверьте период и номер страницы."}, 400
 
+    try:
+        data = current_app.extensions["history"].snapshot(query)
+    except (OSError, sqlite3.Error):
+        current_app.logger.exception("event=monitoring_read_failed")
+        return {"status": "error", "data": "История временно недоступна."}, 503
+
+    current_app.logger.info(
+        "event=dashboard_loaded days=%d page=%d rows=%d",
+        query.days,
+        query.page,
+        len(data["requests"]),
+    )
+    response = jsonify(status="success", data=data)
+    response.cache_control.no_store = True
+    return response
+
+
+def _integer(value: object) -> int:
+    if isinstance(value, bool) or not isinstance(value, (str, int, float)):
+        raise TypeError("Expected an integer")
+    if isinstance(value, float) and not value.is_integer():
+        raise ValueError("Expected an integer")
+    return int(value)
+
+
+def prediction_row(data: object) -> list[float]:
+    if not isinstance(data, dict) or isinstance(data.get("area"), bool):
+        raise TypeError("Expected property parameters")
+    area = float(data["area"])
+    floors = _integer(data["total_floors"])
+    floor = _integer(data["floor"])
+    rooms = _integer(data["rooms"])
+    if not math.isfinite(area) or area <= 0 or rooms <= 0 or not 1 <= floor <= floors:
+        raise ValueError("Invalid property parameters")
     features = {
-        "total_meters": total_meters,
-        "floors_count": floors_count,
-        "rooms_1": rooms_1,
-        "rooms_2": rooms_2,
-        "rooms_3": rooms_3,
-        "first_floor": first_floor,
-        "last_floor": last_floor,
-        "location": location,
+        "total_meters": area,
+        "floors_count": floors,
+        "rooms_1": rooms == 1,
+        "rooms_2": rooms == 2,
+        "rooms_3": rooms == 3,
+        "first_floor": floor == 1,
+        "last_floor": floor == floors,
     }
+    return [features[name] for name in prediction_models.FEATURES]
 
-    row = [features[name] for name in prediction_models.FEATURES]
+
+def _predict(payload: object) -> tuple[int | str, int]:
+    try:
+        row = prediction_row(payload)
+    except (KeyError, TypeError, ValueError, OverflowError):
+        current_app.logger.warning("event=prediction_input_invalid")
+        return "Проверьте параметры квартиры.", 400
     try:
         price = int(current_app.config["predict"]([row])[0])
-    except NotImplementedError as exc:
-        current_app.logger.error(f"Model error: {exc}")
-        return {"status": "error", "data": str(exc)}, 501
+        if not 0 < price < 2**63:
+            raise ValueError("Invalid predicted price")
+        return price, 200
+    except NotImplementedError:
+        current_app.logger.warning("event=model_unavailable")
+        return "Модель ещё не обучена.", 501
+    except Exception:
+        current_app.logger.exception("event=prediction_failed")
+        return "Не удалось рассчитать стоимость.", 500
 
-    return {"status": "success", "data": price}
+
+def process_numbers() -> ResponseReturnValue:
+    started = perf_counter()
+    payload = request.get_json(silent=True)
+    result, status = _predict(payload)
+    event = PredictionEvent(
+        model=current_app.config["MODEL_NAME"],
+        payload=payload,
+        result=result,
+        status=status,
+        latency_ms=(perf_counter() - started) * 1000,
+    )
+    current_app.extensions["history"].record(event)
+    return {"status": "success" if status == 200 else "error", "data": result}, status
 
 
-# Справочники для формы парсера (локации, метро, сортировки и т.д.)
-@bp.route("/api/parse/options", methods=["GET"])
-def parse_options():
+def parse_options() -> dict[str, Any]:
     return {"status": "success", "data": list_options()}
 
 
-# Парсинг объявлений о квартирах с Циана по фильтрам из формы
-@bp.route("/api/parse", methods=["POST"])
-@auth.login_required
-def parse_flats():
+def parse_flats() -> ResponseReturnValue:
     payload = request.get_json(silent=True)
-    current_app.logger.info(f"Parse request: {payload}")
-
     try:
         params = build_parse_params(payload)
     except ParseRequestError as exc:
         return {"status": "error", "data": str(exc)}, 400
 
-    current_app.logger.info(f"Parse params: {params}")
+    current_app.logger.info("event=listing_search_started")
     try:
         flats = parse_data(params)
-    except Exception as exc:  # сетевые ошибки, капча, изменения вёрстки Циана
-        current_app.logger.exception("Parse failed")
+    except Exception as exc:
+        current_app.logger.exception("event=listing_search_failed")
         return {"status": "error", "data": f"Ошибка парсинга: {exc}"}, 502
 
-    current_app.logger.info(f"Parsed {len(flats)} flats")
+    current_app.logger.info("event=listing_search_finished count=%d", len(flats))
     return jsonify(
         {
             "status": "success",

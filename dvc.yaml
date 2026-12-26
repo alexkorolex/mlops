@@ -1,10 +1,23 @@
 stages:
+  convert:
+    cmd: python -m src.convert_data
+    deps:
+      - datasets
+      - src/convert_data.py
+      - src/dataset_conversion.py
+      - pyproject.toml
+      - uv.lock
+    outs:
+      - data/external/domclick.csv
+
   prepare:
     cmd: python -m src.prepare_data
     deps:
       - src/prepare_data.py
+      - src/domclick_data.py
+      - src/dataset_conversion.py
       - src/config.py
-      - data/external/russia_real_estate_2018_2021.csv
+      - data/external/domclick.csv
       - pyproject.toml
       - uv.lock
     params:

@@ -13,8 +13,8 @@ COPY pyproject.toml uv.lock ./
 
 RUN uv sync --frozen --no-dev --no-install-project --no-cache \
     && useradd --create-home --uid 10001 app \
-    && mkdir -p /app/models \
-    && chown app:app /app /app/models
+    && mkdir -p /app/models /app/instance \
+    && chown app:app /app /app/models /app/instance
 
 COPY --chown=app:app main.py .env.example ./
 COPY --chown=app:app service/ ./service/

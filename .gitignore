@@ -5,8 +5,13 @@ __pycache__/
 .venv/
 venv/
 .pytest_cache/
+.ruff_cache/
+/instance/
+*.sqlite3*
 /dvc_plots/
 /data/external/*.csv
 /data/raw/
 /data/processed/
 models/*.pkl
+
+datasets/

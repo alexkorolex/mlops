@@ -13,10 +13,12 @@
 """
 
 import argparse
+import logging
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import redirect_stdout
 from io import StringIO
+from itertools import pairwise
 from pathlib import Path
 
 import cianparser
@@ -31,7 +33,7 @@ PRICE_BOUNDS = [0, 8_000_000, 11_000_000, 14_000_000, 18_000_000, 25_000_000, 40
 def build_jobs(rooms, pages):
     jobs = []
     for r in rooms:
-        for low, high in zip(PRICE_BOUNDS[:-1], PRICE_BOUNDS[1:]):
+        for low, high in pairwise(PRICE_BOUNDS):
             jobs.append(
                 {
                     "name": f"{r}room_{low // 1_000_000}-{high // 1_000_000}m",
@@ -95,8 +97,10 @@ def main():
             try:
                 name, n, status = fut.result()
                 print(f"[{time.time() - start:5.0f}s] {name}: {n} ({status})")
-            except Exception as exc:
-                print(f"{futures[fut]['name']}: ошибка {exc}")
+            except Exception:
+                logging.getLogger(__name__).exception(
+                    "event=collection_failed job=%s", futures[fut]["name"]
+                )
 
     df = merge(args.output)
     print(f"Итого {len(df)} уникальных объявлений -> {args.output} за {time.time() - start:.0f}s")

@@ -1,7 +1,6 @@
 """Typed settings shared by the command-line tools and DVC stages."""
 
 from dataclasses import dataclass, field
-from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -12,8 +11,12 @@ def load_config[T](path: Path, section: str, config_type: type[T]) -> T:
     """Load one section, rejecting missing sections and unknown settings."""
     with path.open(encoding="utf-8") as stream:
         document: Any = yaml.safe_load(stream)
-    if not isinstance(document, dict) or not isinstance(document.get(section), dict):
-        raise ValueError(f"Expected a '{section}' mapping in {path}")
+    if not isinstance(document, dict):
+        raise TypeError(f"Expected a mapping in {path}")
+    if section not in document:
+        raise ValueError(f"Missing '{section}' in {path}")
+    if not isinstance(document[section], dict):
+        raise TypeError(f"Expected a '{section}' mapping in {path}")
     try:
         return config_type(**document[section])
     except TypeError as error:
@@ -22,13 +25,11 @@ def load_config[T](path: Path, section: str, config_type: type[T]) -> T:
 
 @dataclass(frozen=True)
 class PreparationConfig:
-    region: int = 3
-    date_from: str = "2020-01-01"
+    city: str = "Москва"
 
     def __post_init__(self) -> None:
-        if type(self.region) is not int or self.region < 0:
-            raise ValueError("prepare.region must be a nonnegative integer")
-        date.fromisoformat(self.date_from)
+        if not isinstance(self.city, str) or not self.city.strip():
+            raise ValueError("prepare.city must be a nonempty city name")
 
 
 @dataclass(frozen=True)
