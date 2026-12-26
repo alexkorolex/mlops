@@ -8,6 +8,7 @@ scikit-learn
 matplotlib
 black
 dvc
+gdown>=6.5.2
 flask-cors
 boto3
 python-dotenv
