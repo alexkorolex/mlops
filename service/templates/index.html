@@ -22,7 +22,10 @@
             <span class="brand-mark">{{ icon('building') }}</span><span>квадрат<span class="brand-dot">.</span></span>
         </a>
         <span class="header-caption">Квартира в цифрах</span>
-        <a class="header-link" href="{{ url_for('service.dashboard') }}" aria-label="Мониторинг модели">{{ icon('chart', 18) }} <span>Мониторинг</span></a>
+        <nav class="agent-nav" aria-label="Разделы сервиса">
+            <a class="header-link" href="{{ url_for('service.agent_page') }}" aria-label="ИИ-агент" title="ИИ-агент">{{ icon('sparkles', 18) }} <span>ИИ-агент</span></a>
+            <a class="header-link" href="{{ url_for('service.dashboard') }}" aria-label="Мониторинг модели">{{ icon('chart', 18) }} <span>Мониторинг</span></a>
+        </nav>
         <details class="access" id="access-settings">
             <summary>{{ icon('key', 16) }} <span id="access-label">Ключ доступа</span><span class="status-dot" id="access-dot"></span></summary>
             <div class="access-popover">

@@ -1,0 +1,100 @@
+{% from '_icons.html' import icon %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#176b53">
+    <meta name="description" content="AI-агент по квартирам с RAG-поиском и оценкой стоимости.">
+    <title>AI-агент по квартирам — Квадрат</title>
+    <link rel="icon" href="{{ url_for('service.static', filename='favicon.svg') }}" type="image/svg+xml">
+    <link rel="stylesheet" href="{{ url_for('service.static', filename='css/base.css') }}">
+    <link rel="stylesheet" href="{{ url_for('service.static', filename='css/agent.css') }}">
+    <script type="module" src="{{ url_for('service.static', filename='js/agent.js') }}"></script>
+</head>
+<body>
+{% include '_icon_sprite.html' %}
+<a class="skip-link" href="#agent-message">Перейти к сообщению агента</a>
+<header class="site-header">
+    <div class="header-inner">
+        <a class="brand" href="/" aria-label="Квадрат — на главную">
+            <span class="brand-mark">{{ icon('building') }}</span><span>квадрат<span class="brand-dot">.</span></span>
+        </a>
+        <span class="header-caption">AI-агент с RAG-поиском</span>
+        <nav class="agent-nav" aria-label="Разделы сервиса">
+            <a class="header-link" href="/">{{ icon('home', 17) }} <span>Оценка</span></a>
+            <a class="header-link" href="{{ url_for('service.dashboard') }}">{{ icon('chart', 17) }} <span>Мониторинг</span></a>
+        </nav>
+        <details class="access" id="access-settings">
+            <summary>{{ icon('key', 16) }} <span id="access-label">Ключ доступа</span><span class="status-dot" id="access-dot"></span></summary>
+            <div class="access-popover">
+                <label class="field-label" for="api-token">Ключ доступа к сервису</label>
+                <div class="token-field">
+                    <input id="api-token" type="password" autocomplete="off" placeholder="Введите ваш токен">
+                    <button class="icon-button" id="toggle-token" type="button" aria-label="Показать ключ" aria-pressed="false">{{ icon('eye', 18) }}</button>
+                </div>
+                <p class="field-hint">Сохраняется только на время этой вкладки.</p>
+            </div>
+        </details>
+    </div>
+</header>
+<main class="agent-shell">
+    <section class="agent-intro">
+        <p class="eyebrow">СПРОСИТЕ. СРАВНИТЕ. РЕШИТЕ.</p>
+        <h1>AI-агент по квартирам</h1>
+        <p>Сначала агент ищет релевантные карточки в RAG-базе, затем объясняет результат с помощью Ollama. Для актуальных объявлений и оценки модели доступны отдельные инструменты.</p>
+        <div class="agent-sources" aria-label="Источники данных">
+            <span><i class="source-dot rag-dot"></i> RAG · Domclick</span>
+            <span><i class="source-dot live-dot"></i> Ollama · qwen3</span>
+        </div>
+    </section>
+
+    <div class="agent-layout">
+        <section class="chat-panel" aria-labelledby="chat-heading">
+            <div class="chat-heading">
+                <div><p class="section-overline">ДИАЛОГ</p><h2 id="chat-heading">Ваш запрос</h2></div>
+                <button class="text-button" id="clear-chat" type="button">{{ icon('refresh', 15) }} Очистить</button>
+            </div>
+            <div class="chat-messages" id="chat-messages" role="log" aria-live="polite" aria-relevant="additions">
+                <article class="message assistant-message">
+                    <span class="message-label">Агент</span>
+                    <p>Например: «Найди в Москве двухкомнатную квартиру до 20 млн рублей» или «Оцени квартиру 54 м², 2 комнаты, 7 этаж из 16».</p>
+                </article>
+            </div>
+            <form id="agent-form" class="agent-form">
+                <label class="field-label" for="agent-message">Что вы ищете?</label>
+                <textarea id="agent-message" name="message" rows="3" maxlength="2000" required placeholder="Опишите район, комнаты, площадь или бюджет…"></textarea>
+                <div class="form-footer">
+                    <span class="field-hint" id="chat-hint">до 2000 символов</span>
+                    <button class="primary-button" id="send-message" type="submit"><span id="send-label">Спросить агента</span>{{ icon('arrow', 18) }}</button>
+                </div>
+                <p class="form-error" id="agent-error" role="alert" hidden></p>
+            </form>
+        </section>
+
+        <aside class="rag-panel" aria-labelledby="rag-heading">
+            <div class="rag-heading">
+                <div><p class="section-overline">ИСТОЧНИК ОТВЕТА</p><h2 id="rag-heading">RAG-контекст</h2></div>
+                <span class="rag-status" id="rag-status">проверка</span>
+            </div>
+            <p class="rag-description">Карточки, которые агент получил из PostgreSQL перед обращением к модели.</p>
+            <div id="rag-results" class="rag-results">
+                <div class="rag-empty" id="rag-empty">{{ icon('search', 28) }}<p>Здесь появятся найденные квартиры.</p></div>
+            </div>
+            <p class="rag-note">{{ icon('info', 15) }} Данные Domclick — архивные примеры, не актуальные предложения.</p>
+        </aside>
+    </div>
+</main>
+<template id="message-template">
+    <article class="message"><span class="message-label"></span><p class="message-content"></p></article>
+</template>
+<template id="flat-template">
+    <article class="rag-card">
+        <div class="rag-card-top"><span class="rag-card-rooms"></span><strong class="rag-card-price"></strong></div>
+        <h3 class="rag-card-address"></h3>
+        <p class="rag-card-characteristics"></p>
+        <div class="rag-card-bottom"><span class="rag-card-source"></span><a class="rag-card-link" target="_blank" rel="noopener noreferrer">Domclick {{ icon('external', 12) }}</a></div>
+    </article>
+</template>
+</body>
+</html>

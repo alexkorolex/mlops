@@ -16,7 +16,9 @@ export class PropertyForm {
     /** @returns {void} */
     initialize() {
         this.tokenInput.value = readToken();
-        element(this.root, ".header-link", HTMLAnchorElement).addEventListener("click", () => this.rememberToken());
+        for (const link of this.root.querySelectorAll(".header-link")) {
+            link.addEventListener("click", () => this.rememberToken());
+        }
         this.updateAccess();
         this.tokenInput.addEventListener("input", () => this.updateAccess());
         element(this.root, "#toggle-token", HTMLButtonElement).addEventListener("click", () => this.toggleToken());
